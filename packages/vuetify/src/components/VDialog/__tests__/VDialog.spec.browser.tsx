@@ -2,6 +2,7 @@
 import { VDialog } from '../VDialog'
 import { VBtn } from '@/components/VBtn'
 import { VSnackbar } from '@/components/VSnackbar'
+import { VTextarea } from '@/components/VTextarea'
 import { VTextField } from '@/components/VTextField'
 
 // Utilities
@@ -30,6 +31,46 @@ describe('VDialog', () => {
 
     await userEvent.click(screen.getByCSS('button'))
     await expect.poll(() => screen.getByTestId('field').querySelector('input')).toHaveFocus()
+  })
+
+  it('should not move focus when a disabled text field is clicked', async () => {
+    const model = ref(true)
+    render(() => (
+      <VDialog v-model={ model.value } persistent>
+        <div>
+          <input data-testid="enabled" value="enabled" />
+          <input data-testid="disabled" value="disabled" disabled />
+          <textarea data-testid="textarea" disabled>notes</textarea>
+          <VTextField data-testid="field" label="Field" modelValue="field" disabled />
+          <VTextarea data-testid="notes" label="Notes" modelValue="notes" disabled />
+          <input data-testid="readonly" value="readonly" readonly />
+        </div>
+      </VDialog>
+    ))
+
+    const enabled = screen.getByTestId('enabled')
+    enabled.focus()
+    await expect.poll(() => document.activeElement).toBe(enabled)
+
+    async function clickElement (element: Element) {
+      const rect = element.getBoundingClientRect()
+      await commands.click(rect.left + rect.width / 2, rect.top + rect.height / 2)
+    }
+
+    await clickElement(screen.getByTestId('disabled'))
+    await expect.poll(() => document.activeElement).toBe(enabled)
+
+    await clickElement(screen.getByTestId('textarea'))
+    await expect.poll(() => document.activeElement).toBe(enabled)
+
+    await clickElement(screen.getByTestId('field').querySelector('input')!)
+    await expect.poll(() => document.activeElement).toBe(enabled)
+
+    await clickElement(screen.getByTestId('notes').querySelector('textarea')!)
+    await expect.poll(() => document.activeElement).toBe(enabled)
+
+    await clickElement(screen.getByTestId('readonly'))
+    await expect.poll(() => document.activeElement).toBe(screen.getByTestId('readonly'))
   })
 
   it('should render correctly', async () => {

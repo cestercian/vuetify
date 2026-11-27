@@ -69,6 +69,24 @@ export const VDialog = genericComponent<OverlaySlots>()({
       emit('afterLeave')
     }
 
+    function onContentPointerdown (e: PointerEvent) {
+      const current = e.currentTarget
+      if (!(current instanceof HTMLElement)) return
+
+      // Disabled fields set pointer-events: none, so this click hits the wrapper and Chrome paints a caret.
+      for (const control of current.querySelectorAll('input:disabled, textarea:disabled')) {
+        const rect = control.getBoundingClientRect()
+        if (rect.width === 0 || rect.height === 0) continue
+        if (
+          e.clientX >= rect.left && e.clientX <= rect.right &&
+          e.clientY >= rect.top && e.clientY <= rect.bottom
+        ) {
+          e.preventDefault()
+          return
+        }
+      }
+    }
+
     watch(isActive, async val => {
       if (!val) {
         await nextTick()
@@ -85,6 +103,7 @@ export const VDialog = genericComponent<OverlaySlots>()({
 
       const contentProps = mergeProps({
         tabindex: -1,
+        onPointerdown: onContentPointerdown,
       }, props.contentProps)
 
       const locationStrategy = props.fullscreen
