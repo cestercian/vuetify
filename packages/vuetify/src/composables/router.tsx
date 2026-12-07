@@ -124,41 +124,39 @@ export const makeRouterProps = propsFactory({
   exact: Boolean,
 }, 'router')
 
-let inTransition = false
 export function useBackButton (router: Router | undefined, cb: () => NavigationGuardReturn) {
-  let popped = false
+  let poppedPath: string | undefined
   let disposed = false
+  let removeHistory: (() => void) | undefined
   let removeBefore: (() => void) | undefined
   let removeAfter: (() => void) | undefined
 
   if (IN_BROWSER && router?.beforeEach) {
+    const activeRouter = router
+
     nextTick(() => {
       if (disposed) return
 
-      window.addEventListener('popstate', onPopstate)
-      removeBefore = router.beforeEach(() => {
-        if (!inTransition) {
-          inTransition = true
-          return new Promise<NavigationGuardReturn>(resolve => {
-            setTimeout(() => resolve(popped ? cb() : undefined))
-          })
-        }
-        return popped ? cb() : undefined
+      // Not popstate: that also fires when the router restores the URL after an abort.
+      removeHistory = activeRouter.options.history.listen(to => {
+        poppedPath = activeRouter.resolve(to).fullPath
       })
-      removeAfter = router?.afterEach(() => {
-        inTransition = false
+      removeBefore = activeRouter.beforeEach(to => {
+        const path = poppedPath
+        poppedPath = undefined
+        if (to.fullPath !== path) return undefined
+
+        return cb()
+      })
+      removeAfter = activeRouter.afterEach(to => {
+        if (to.fullPath === poppedPath) poppedPath = undefined
       })
     })
     onScopeDispose(() => {
       disposed = true
-      window.removeEventListener('popstate', onPopstate)
+      removeHistory?.()
       removeBefore?.()
       removeAfter?.()
     })
-  }
-
-  function onPopstate () {
-    popped = true
-    setTimeout(() => (popped = false))
   }
 }

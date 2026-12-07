@@ -377,6 +377,51 @@ describe('VDialog', () => {
           expect(router.currentRoute.value.path).toBe('/page1')
         }
       })
+
+      it('should close on back when an earlier guard resolves asynchronously', async () => {
+        router = createRouter({
+          history: createWebHistory(),
+          routes: [{ path: '/:pathMatch(.*)*', component: { setup: () => () => h('h1', 'page') } }],
+        })
+        router.beforeEach(() => new Promise<void>(resolve => {
+          setTimeout(resolve)
+        }))
+        const model = ref(false)
+        render(() => (
+          <VDialog v-model={ model.value } data-testid="dialog">Content</VDialog>
+        ), { global: { plugins: [router] } })
+        await router.isReady()
+        await router.push('/page')
+
+        model.value = true
+        await expect(screen.findByTestId('dialog')).resolves.toBeVisible()
+        await wait()
+
+        window.history.back()
+        await expect.poll(() => model.value).toBeFalsy()
+        expect(router.currentRoute.value.path).toBe('/page')
+      })
+
+      it('should navigate back when the dialog is closed and an earlier guard resolves asynchronously', async () => {
+        router = createRouter({
+          history: createWebHistory(),
+          routes: [{ path: '/:pathMatch(.*)*', component: { setup: () => () => h('h1', 'page') } }],
+        })
+        router.beforeEach(() => new Promise<void>(resolve => {
+          setTimeout(resolve)
+        }))
+        const model = ref(false)
+        render(() => (
+          <VDialog v-model={ model.value } data-testid="dialog">Content</VDialog>
+        ), { global: { plugins: [router] } })
+        await router.isReady()
+        await router.push('/page')
+        await wait()
+
+        window.history.back()
+        await expect.poll(() => router.currentRoute.value.path).not.toBe('/page')
+        expect(model.value).toBe(false)
+      })
     })
   })
 })
